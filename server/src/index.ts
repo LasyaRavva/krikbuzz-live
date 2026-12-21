@@ -3,11 +3,17 @@ import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createSimulator } from './simulator.js';
 import { scoreOf } from './score.js';
-import { loadBalls, saveBall } from './db.js';
+import { loadBalls, saveBall, userStore } from './db.js';
+import { createAuth } from './auth.js';
 
 const sim = createSimulator(Math.random, await loadBalls());
 const app = express();
 app.use(express.json());
+
+const secret = process.env.JWT_SECRET;
+if (!secret) throw new Error('JWT_SECRET is missing');
+const { router, requireAuth, requireAdmin } = createAuth(userStore, secret);
+app.use('/api/auth', router);
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/matches', (_req, res) => {
@@ -34,13 +40,31 @@ wss.on('connection', (socket, req) => {
 });
 
 // Save first, then show: a ball fans have seen is never lost on restart.
+async function publishBall() {
+  const ball = sim.prepare();
+  await saveBall(ball);
+  sim.apply(ball);
+  const msg = JSON.stringify(ball);
+  for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(msg);
+  return ball;
+}
+
+// One ball at a time, so the timer and the admin can't create the same seq.
+let queue: Promise<unknown> = Promise.resolve();
+function nextBall() {
+  const result = queue.then(publishBall);
+  queue = result.catch(() => {});
+  return result;
+}
+
+app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, async (req, res) => {
+  if (req.params.id !== 'demo') return void res.status(404).json({ error: 'Match not found' });
+  res.json({ ball: await nextBall() });
+});
+
 async function tick() {
   try {
-    const ball = sim.prepare();
-    await saveBall(ball);
-    sim.apply(ball);
-    const msg = JSON.stringify(ball);
-    for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(msg);
+    await nextBall();
   } catch (err) {
     console.error('Could not save ball, retrying', err);
   }
