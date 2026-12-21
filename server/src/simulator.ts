@@ -3,33 +3,42 @@ import { Ball, scoreOf } from './score.js';
 const BATTERS = ['Arjun', 'Kabir', 'Rohan', 'Ishan', 'Dev', 'Sameer', 'Nikhil', 'Varun', 'Aman', 'Yash', 'Tarun'];
 const BOWLERS = ['Meher', 'Farhan', 'Joseph', 'Harjit', 'Pranav'];
 
-export function createSimulator(random: () => number = Math.random) {
-  const balls: Ball[] = []; // TODO: move to MongoDB
-  let innings = 1, striker = 0, other = 1, next = 2;
+export function createSimulator(random: () => number = Math.random, history: Ball[] = []) {
+  const balls: Ball[] = [];
+  let innings = 1, striker = 0, other = 1, nextIn = 2;
+
+  /** Adds a ball and updates who is batting. Also used to restore saved balls. */
+  function apply(b: Ball) {
+    if (b.innings !== innings) { innings = b.innings; striker = 0; other = 1; nextIn = 2; }
+    balls.push(b);
+    if (b.wicket) striker = nextIn++;
+    if (b.runs % 2) [striker, other] = [other, striker];
+    if (!b.extra && b.ball === 6) [striker, other] = [other, striker];
+  }
+
+  /** Creates the next ball without adding it, so it can be saved first. */
+  function prepare(): Ball {
+    let inn = innings, bat = striker;
+    let s = scoreOf(balls, inn);
+    if (s.wickets >= 10 || s.legal >= 120) { inn++; bat = 0; s = scoreOf(balls, inn); }
+    const r = random();
+    const extra = r < 0.04 ? 'wide' : r < 0.06 ? 'noball' : null;
+    const wicket = !extra && random() < 0.05;
+    const runs = wicket || extra ? 0 : [0, 0, 0, 1, 1, 1, 2, 4, 6][Math.floor(random() * 9)]!;
+    const over = Math.floor(s.legal / 6);
+    return {
+      type: 'ball', seq: balls.length + 1, innings: inn, over: over + 1, ball: (s.legal % 6) + 1,
+      batter: BATTERS[bat]!, bowler: BOWLERS[over % 5]!, runs, extra, wicket,
+    };
+  }
+
+  history.forEach(apply);
 
   return {
     balls,
+    prepare,
+    apply,
     since: (seq: number) => balls.filter((b) => b.seq > seq),
-    bowl(): Ball {
-      let s = scoreOf(balls, innings);
-      if (s.wickets >= 10 || s.legal >= 120) {
-        innings++; striker = 0; other = 1; next = 2;
-        s = scoreOf(balls, innings);
-      }
-      const r = random();
-      const extra = r < 0.04 ? 'wide' : r < 0.06 ? 'noball' : null;
-      const wicket = !extra && random() < 0.05;
-      const runs = wicket || extra ? 0 : [0, 0, 0, 1, 1, 1, 2, 4, 6][Math.floor(random() * 9)]!;
-      const over = Math.floor(s.legal / 6);
-      const ball: Ball = {
-        type: 'ball', seq: balls.length + 1, innings, over: over + 1, ball: (s.legal % 6) + 1,
-        batter: BATTERS[striker]!, bowler: BOWLERS[over % 5]!, runs, extra, wicket,
-      };
-      balls.push(ball);
-      if (wicket) striker = next++;
-      if (runs % 2) [striker, other] = [other, striker];
-      if (!extra && s.legal % 6 === 5) [striker, other] = [other, striker];
-      return ball;
-    },
+    bowl() { const b = prepare(); apply(b); return b; },
   };
 }

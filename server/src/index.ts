@@ -3,8 +3,9 @@ import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createSimulator } from './simulator.js';
 import { scoreOf } from './score.js';
+import { loadBalls, saveBall } from './db.js';
 
-const sim = createSimulator();
+const sim = createSimulator(Math.random, await loadBalls());
 const app = express();
 app.use(express.json());
 
@@ -32,9 +33,19 @@ wss.on('connection', (socket, req) => {
   socket.on('error', () => fans.delete(socket));
 });
 
-setInterval(() => {
-  const msg = JSON.stringify(sim.bowl());
-  for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(msg);
-}, 2000);
+// Save first, then show: a ball fans have seen is never lost on restart.
+async function tick() {
+  try {
+    const ball = sim.prepare();
+    await saveBall(ball);
+    sim.apply(ball);
+    const msg = JSON.stringify(ball);
+    for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(msg);
+  } catch (err) {
+    console.error('Could not save ball, retrying', err);
+  }
+  setTimeout(tick, 2000);
+}
+tick();
 
 server.listen(Number(process.env.PORT) || 4000, () => console.log('Krikbuzz server running'));
