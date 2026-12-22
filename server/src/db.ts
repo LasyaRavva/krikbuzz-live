@@ -3,6 +3,7 @@ import type { Ball } from './score.js';
 import type { User, UserStore } from './auth.js';
 import type { Prediction, PredictionStore } from './predictions.js';
 import type { ChatMessage, ChatStore } from './chat.js';
+import type { Commentary, CommentaryStore } from './matchai.js';
 
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error('MONGODB_URI is missing');
@@ -72,5 +73,15 @@ export const chatStore: ChatStore = {
   async recent(limit) {
     const docs = await chat.find().sort({ ts: -1 }).limit(limit).toArray();
     return docs.reverse().map((d) => ({ id: String(d._id), userId: d.userId, name: d.name, text: d.text, ts: d.ts }));
+  },
+};
+
+const commentary = client.db().collection<Commentary>('commentary');
+await commentary.createIndex({ seq: 1 }, { unique: true });
+
+export const commentaryStore: CommentaryStore = {
+  async save(c) { await commentary.replaceOne({ seq: c.seq }, c, { upsert: true }); },
+  async since(seq) {
+    return commentary.find({ seq: { $gt: seq } }, { projection: { _id: 0 } }).sort({ seq: 1 }).limit(200).toArray();
   },
 };

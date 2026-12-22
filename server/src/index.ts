@@ -3,11 +3,13 @@ import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createSimulator } from './simulator.js';
 import { scoreOf } from './score.js';
-import { loadBalls, saveBall, userStore, predictionStore, chatStore } from './db.js';
+import { loadBalls, saveBall, userStore, predictionStore, chatStore, commentaryStore } from './db.js';
 import { createAuth } from './auth.js';
 import { createPredictions } from './predictions.js';
 import { createChat } from './chat.js';
 import { createModerator } from './moderation.js';
+import { createLLM } from './ai.js';
+import { createMatchAI } from './matchai.js';
 
 const sim = createSimulator(Math.random, await loadBalls());
 const app = express();
@@ -27,7 +29,7 @@ app.get('/api/matches', (_req, res) => {
 });
 app.get('/api/matches/:id/balls', (req, res) => {
   if (req.params.id !== 'demo') return void res.status(404).json({ error: 'Match not found' });
-  res.json({ balls: sim.since(Number(req.query.since) || 0) });
+  res.json({ balls: sim.since(Number(req.query.since) || 0).map((b) => ({ ...b, commentary: matchAI.commentaryFor(b.seq) })) });
 });
 
 const server = createServer(app);
@@ -36,11 +38,24 @@ const fans = new Set<WebSocket>();
 
 const chat = createChat({
   store: chatStore,
-  moderate: createModerator({ apiKey: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL }),
+  moderate: createModerator({ apiKey: process.env.GROQ_API_KEY, model: process.env.GROQ_MODERATION_MODEL || 'openai/gpt-oss-120b' }),
   broadcast: (msg) => { const m = JSON.stringify(msg); for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(m); },
   requireAuth,
 });
 app.use('/api/matches', chat.router);
+
+const matchAI = createMatchAI({
+  getBalls: () => sim.balls,
+  commentaryLLM: createLLM({ apiKey: process.env.GROQ_API_KEY, model: process.env.GROQ_COMMENTARY_MODEL || 'openai/gpt-oss-20b' }),
+  askLLM: createLLM({ apiKey: process.env.GROQ_API_KEY, model: process.env.GROQ_ASK_MODEL || 'openai/gpt-oss-120b' }),
+  commentaryPerMin: Number(process.env.COMMENTARY_AI_PER_MIN) || 6,
+  commentaryPerDay: Number(process.env.COMMENTARY_AI_PER_DAY) || 60,
+  hasViewers: () => fans.size > 0,
+  store: commentaryStore,
+  broadcast: (msg) => { const m = JSON.stringify(msg); for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(m); },
+  requireAuth,
+});
+app.use('/api/matches', matchAI.router);
 
 wss.on('connection', (socket, req) => {
   const url = new URL(req.url ?? '', 'http://localhost');
@@ -63,6 +78,7 @@ async function publishBall() {
   // Score finished overs in the background so the live feed never waits for it.
   if (prev && prev.innings !== ball.innings) void predictions.settle(prev.innings, prev.over).catch(console.error);
   if (!ball.extra && ball.ball === 6) void predictions.settle(ball.innings, ball.over).catch(console.error);
+  void matchAI.onBall(ball).catch(console.error); // commentary never holds up the live feed
   return ball;
 }
 
@@ -85,7 +101,7 @@ async function tick() {
   } catch (err) {
     console.error('Could not save ball, retrying', err);
   }
-  setTimeout(tick, 2000);
+  setTimeout(tick, Number(process.env.BALL_INTERVAL_MS) || 2500);
 }
 tick();
 predictions.settlePending().catch(console.error); // catch up after a restart
