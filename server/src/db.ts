@@ -2,6 +2,7 @@ import { MongoClient, ObjectId } from 'mongodb';
 import type { Ball } from './score.js';
 import type { User, UserStore } from './auth.js';
 import type { Prediction, PredictionStore } from './predictions.js';
+import type { ChatMessage, ChatStore } from './chat.js';
 
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error('MONGODB_URI is missing');
@@ -57,5 +58,19 @@ export const predictionStore: PredictionStore = {
       { $sort: { points: -1, name: 1 } }, { $limit: 50 },
     ]).toArray();
     return rows.map((r) => ({ userId: r._id, name: r.name, points: r.points, predictions: r.predictions }));
+  },
+};
+
+const chat = client.db().collection<Omit<ChatMessage, 'id'>>('chat');
+await chat.createIndex({ ts: -1 });
+
+export const chatStore: ChatStore = {
+  async insert(m) {
+    const r = await chat.insertOne({ ...m });
+    return { ...m, id: String(r.insertedId) };
+  },
+  async recent(limit) {
+    const docs = await chat.find().sort({ ts: -1 }).limit(limit).toArray();
+    return docs.reverse().map((d) => ({ id: String(d._id), userId: d.userId, name: d.name, text: d.text, ts: d.ts }));
   },
 };

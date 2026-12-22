@@ -3,9 +3,11 @@ import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createSimulator } from './simulator.js';
 import { scoreOf } from './score.js';
-import { loadBalls, saveBall, userStore, predictionStore } from './db.js';
+import { loadBalls, saveBall, userStore, predictionStore, chatStore } from './db.js';
 import { createAuth } from './auth.js';
 import { createPredictions } from './predictions.js';
+import { createChat } from './chat.js';
+import { createModerator } from './moderation.js';
 
 const sim = createSimulator(Math.random, await loadBalls());
 const app = express();
@@ -31,6 +33,14 @@ app.get('/api/matches/:id/balls', (req, res) => {
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 const fans = new Set<WebSocket>();
+
+const chat = createChat({
+  store: chatStore,
+  moderate: createModerator({ apiKey: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL }),
+  broadcast: (msg) => { const m = JSON.stringify(msg); for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(m); },
+  requireAuth,
+});
+app.use('/api/matches', chat.router);
 
 wss.on('connection', (socket, req) => {
   const url = new URL(req.url ?? '', 'http://localhost');
