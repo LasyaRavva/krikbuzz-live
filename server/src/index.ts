@@ -3,8 +3,9 @@ import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createSimulator } from './simulator.js';
 import { scoreOf } from './score.js';
-import { loadBalls, saveBall, userStore } from './db.js';
+import { loadBalls, saveBall, userStore, predictionStore } from './db.js';
 import { createAuth } from './auth.js';
+import { createPredictions } from './predictions.js';
 
 const sim = createSimulator(Math.random, await loadBalls());
 const app = express();
@@ -14,6 +15,8 @@ const secret = process.env.JWT_SECRET;
 if (!secret) throw new Error('JWT_SECRET is missing');
 const { router, requireAuth, requireAdmin } = createAuth(userStore, secret);
 app.use('/api/auth', router);
+const predictions = createPredictions(() => sim.balls, predictionStore, requireAuth);
+app.use('/api/matches', predictions.router);
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/matches', (_req, res) => {
@@ -43,9 +46,13 @@ wss.on('connection', (socket, req) => {
 async function publishBall() {
   const ball = sim.prepare();
   await saveBall(ball);
+  const prev = sim.balls.at(-1);
   sim.apply(ball);
   const msg = JSON.stringify(ball);
   for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(msg);
+  // Score finished overs in the background so the live feed never waits for it.
+  if (prev && prev.innings !== ball.innings) void predictions.settle(prev.innings, prev.over).catch(console.error);
+  if (!ball.extra && ball.ball === 6) void predictions.settle(ball.innings, ball.over).catch(console.error);
   return ball;
 }
 
@@ -71,5 +78,6 @@ async function tick() {
   setTimeout(tick, 2000);
 }
 tick();
+predictions.settlePending().catch(console.error); // catch up after a restart
 
 server.listen(Number(process.env.PORT) || 4000, () => console.log('Krikbuzz server running'));

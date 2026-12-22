@@ -1,6 +1,7 @@
-import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 import type { Ball } from './score.js';
 import type { User, UserStore } from './auth.js';
+import type { Prediction, PredictionStore } from './predictions.js';
 
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error('MONGODB_URI is missing');
@@ -27,5 +28,34 @@ export const userStore: UserStore = {
   },
   async insert(user) {
     return String((await users.insertOne(user)).insertedId);
+  },
+};
+
+const preds = client.db().collection<Prediction>('predictions');
+await preds.createIndex({ userId: 1, matchId: 1, innings: 1, over: 1 }, { unique: true }); // one prediction per fan per over
+
+export const predictionStore: PredictionStore = {
+  async insert(p) { await preds.insertOne({ ...p }); },
+  async unscored(innings, over) {
+    const docs = await preds.find({ innings, over, points: null }).toArray();
+    return docs.map((d) => ({ ...d, id: String(d._id) }));
+  },
+  async setPoints(updates) {
+    await preds.bulkWrite(updates.map((u) => ({
+      updateOne: { filter: { _id: new ObjectId(u.id), points: null }, update: { $set: { points: u.points } } },
+    })));
+  },
+  async pendingOvers() {
+    const rows = await preds.aggregate<{ _id: { innings: number; over: number } }>([
+      { $match: { points: null } }, { $group: { _id: { innings: '$innings', over: '$over' } } },
+    ]).toArray();
+    return rows.map((r) => r._id);
+  },
+  async leaderboard() {
+    const rows = await preds.aggregate<{ _id: string; name: string; points: number; predictions: number }>([
+      { $group: { _id: '$userId', name: { $last: '$name' }, points: { $sum: { $ifNull: ['$points', 0] } }, predictions: { $sum: 1 } } },
+      { $sort: { points: -1, name: 1 } }, { $limit: 50 },
+    ]).toArray();
+    return rows.map((r) => ({ userId: r._id, name: r.name, points: r.points, predictions: r.predictions }));
   },
 };
