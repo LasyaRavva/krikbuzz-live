@@ -1,2 +1,22 @@
-/* Night-match palette: floodlit outfield, pitch clay, red ball */
-:root { --ground:#f3f6f2; --ink:#10231a; --outfield:#14523a; --pitch:#c9a46a; --ball:#b3202e; }
+/* Cricket colour system. Semantic tokens first, so a colour is never chosen by its hex in a component. */
+:root {
+  color-scheme: light;
+  /* base: outfield green, whites, leather-ball red, pitch gold */
+  --outfield: #0b5d3b; --outfield-light: #0f7a4d; --lawn: #e6f2ea; --whites: #ffffff;
+  --ball: #b3121f; --pitch: #f2b01e; --ink: #0f1f17;
+
+  --color-bg: #f1f5f1;           /* page */
+  --color-surface: var(--whites); /* cards */
+  --color-line: #cfdad2;
+  --color-text: var(--ink);
+  --color-muted: #475a4f;
+  --color-primary: var(--outfield);     /* buttons, links, active nav */
+  --color-on-primary: #ffffff;
+  --color-live: var(--ball);            /* LIVE tag, wickets, errors */
+  --color-boundary-four: #bfe8cf;       /* 4 */
+  --color-boundary-six: var(--pitch);   /* 6 */
+  --color-extra: #d3dbd6;               /* wide, no-ball */
+  --color-highlight: #fff4d6;           /* your row, selected choice */
+  --display: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+  --body: 'Source Sans 3', system-ui, sans-serif;
+}

@@ -2,6 +2,7 @@ export interface Ball {
   type: 'ball'; seq: number; innings: number; over: number; ball: number;
   batter: string; bowler: string; runs: number;
   extra: 'wide' | 'noball' | null; wicket: boolean;
+  score?: { runs: number; wickets: number; legal: number; overs: string; runRate: number }; // score after this ball
 }
 
 /** Scorecard is always derived from balls, so it can't drift from them. */

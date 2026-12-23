@@ -14,6 +14,11 @@ import { createMatchAI } from './matchai.js';
 const sim = createSimulator(Math.random, await loadBalls());
 const app = express();
 app.use(express.json());
+app.use((req, res, next) => { // Bearer-token API, so any website may call it
+  res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' });
+  if (req.method === 'OPTIONS') return void res.sendStatus(204);
+  next();
+});
 
 const secret = process.env.JWT_SECRET;
 if (!secret) throw new Error('JWT_SECRET is missing');
@@ -29,7 +34,9 @@ app.get('/api/matches', (_req, res) => {
 });
 app.get('/api/matches/:id/balls', (req, res) => {
   if (req.params.id !== 'demo') return void res.status(404).json({ error: 'Match not found' });
-  res.json({ balls: sim.since(Number(req.query.since) || 0).map((b) => ({ ...b, commentary: matchAI.commentaryFor(b.seq) })) });
+  const last = Number(req.query.last) || 0; // ?last=40 gives just the newest 40 balls
+  const rows = last ? sim.balls.slice(-last) : sim.since(Number(req.query.since) || 0);
+  res.json({ balls: rows.map((b) => ({ ...b, commentary: matchAI.commentaryFor(b.seq) })) });
 });
 
 const server = createServer(app);
@@ -99,6 +106,7 @@ async function tick() {
   try {
     await nextBall();
   } catch (err) {
+    if ((err as Error).message === 'BALL_CONFLICT') { console.error('Another server is writing balls. Exiting.'); process.exit(1); }
     console.error('Could not save ball, retrying', err);
   }
   setTimeout(tick, Number(process.env.BALL_INTERVAL_MS) || 2500);

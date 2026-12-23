@@ -17,8 +17,18 @@ await ballsCollection.createIndex({ seq: 1 }, { unique: true });
 export const loadBalls = () =>
   ballsCollection.find({}, { projection: { _id: 0 } }).sort({ seq: 1 }).toArray();
 
-export const saveBall = (ball: Ball) =>
-  ballsCollection.replaceOne({ seq: ball.seq }, ball, { upsert: true });
+const SAME = ['innings', 'over', 'ball', 'batter', 'bowler', 'runs', 'extra', 'wicket'] as const;
+
+/** Insert only. If this seq already exists with different content, another server is writing too. */
+export async function saveBall(ball: Ball) {
+  try {
+    await ballsCollection.insertOne({ ...ball });
+  } catch (err) {
+    if ((err as { code?: number }).code !== 11000) throw err;
+    const saved = await ballsCollection.findOne({ seq: ball.seq });
+    if (!saved || SAME.some((k) => saved[k] !== ball[k])) throw new Error('BALL_CONFLICT');
+  }
+}
 
 const users = client.db().collection<User>('users');
 await users.createIndex({ email: 1 }, { unique: true });

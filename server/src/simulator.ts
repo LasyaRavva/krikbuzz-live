@@ -26,10 +26,12 @@ export function createSimulator(random: () => number = Math.random, history: Bal
     const wicket = !extra && random() < 0.05;
     const runs = wicket || extra ? 0 : [0, 0, 0, 1, 1, 1, 2, 4, 6][Math.floor(random() * 9)]!;
     const over = Math.floor(s.legal / 6);
-    return {
+    const ball: Ball = {
       type: 'ball', seq: balls.length + 1, innings: inn, over: over + 1, ball: (s.legal % 6) + 1,
       batter: BATTERS[bat]!, bowler: BOWLERS[over % 5]!, runs, extra, wicket,
     };
+    ball.score = scoreOf([...balls, ball], inn);
+    return ball;
   }
 
   history.forEach(apply);
