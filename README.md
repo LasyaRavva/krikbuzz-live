@@ -2,8 +2,8 @@
 
 A real-time cricket match centre. Every ball of an always-live demo match reaches every connected fan within a second. A fan who loses their connection catches up without missing a ball. Fans can also predict overs, chat, and ask the match questions.
 
-- **Live app:** `<add Netlify URL>`
-- **API:** `<add Render URL>` (health check: `/api/health`)
+- **Live app:** https://krikbuzz-live-920x.onrender.com
+- **API:** https://krikbuzz-api-m3w5.onrender.com (health check: `/api/health`)
 - **Round 2 track:** Full Stack Developer, Build level (solo)
 
 > **Never watched cricket?** Open the **Guide** page in the app. It explains balls, overs, wickets, wides and run rate in one minute.

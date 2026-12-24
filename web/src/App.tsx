@@ -18,7 +18,7 @@ export default function App() {
   const route = useRoute();
   const [auth, setAuth] = useState(loadAuth);
   const main = useRef<HTMLElement>(null);
-  useEffect(() => { main.current?.focus(); document.title = `${route[0]!.toUpperCase()}${route.slice(1)} · Krikbuzz Live`; }, [route]);
+  useEffect(() => { main.current?.focus(); document.title = `Krikbuzz Live · ${route[0]!.toUpperCase()}${route.slice(1)}`; }, [route]);
   const logout = () => { saveAuth(null); setAuth(null); };
 
   return (
