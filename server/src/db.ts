@@ -14,8 +14,18 @@ await client.connect();
 export const ballsCollection = client.db().collection<Ball>('balls');
 await ballsCollection.createIndex({ seq: 1 }, { unique: true });
 
-export const loadBalls = () =>
-  ballsCollection.find({}, { projection: { _id: 0 } }).sort({ seq: 1 }).toArray();
+/** Only the newest 3000 balls are needed in memory: the current innings plus recent history. */
+export const loadBalls = async () =>
+  (await ballsCollection.find({}, { projection: { _id: 0 } }).sort({ seq: -1 }).limit(3000).toArray()).reverse();
+
+/** Free Atlas has 512 MB and the match never stops, so delete balls older than the newest `keep`. */
+export async function prune(keep: number) {
+  const newest = await ballsCollection.find({}, { projection: { seq: 1 } }).sort({ seq: -1 }).limit(1).next();
+  if (!newest) return;
+  const cutoff = newest.seq - keep;
+  await ballsCollection.deleteMany({ seq: { $lt: cutoff } });
+  await commentary.deleteMany({ seq: { $lt: cutoff } });
+}
 
 const SAME = ['innings', 'over', 'ball', 'batter', 'bowler', 'runs', 'extra', 'wicket'] as const;
 

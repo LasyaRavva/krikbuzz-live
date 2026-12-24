@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createSimulator } from './simulator.js';
 import { scoreOf } from './score.js';
-import { loadBalls, saveBall, userStore, predictionStore, chatStore, commentaryStore } from './db.js';
+import { loadBalls, prune, saveBall, userStore, predictionStore, chatStore, commentaryStore } from './db.js';
 import { createAuth } from './auth.js';
 import { createPredictions } from './predictions.js';
 import { createChat } from './chat.js';
@@ -112,6 +112,8 @@ async function tick() {
   setTimeout(tick, Number(process.env.BALL_INTERVAL_MS) || 2500);
 }
 tick();
+setInterval(() => prune(20_000).catch(console.error), 3_600_000);
+prune(20_000).catch(console.error);
 predictions.settlePending().catch(console.error); // catch up after a restart
 
 server.listen(Number(process.env.PORT) || 4000, () => console.log('Krikbuzz server running'));

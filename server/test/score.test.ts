@@ -16,3 +16,10 @@ test('replay returns only later balls, in order', () => {
   for (let i = 0; i < 10; i++) sim.bowl();
   assert.deepEqual(sim.since(7).map((b) => b.seq), [8, 9, 10]);
 });
+
+test('seq keeps counting from the last saved ball, even if old balls were trimmed', () => {
+  const old = createSimulator();
+  for (let i = 0; i < 20; i++) old.bowl();
+  const resumed = createSimulator(Math.random, old.balls.slice(-8)); // only the newest 8 loaded
+  assert.equal(resumed.bowl().seq, 21);
+});

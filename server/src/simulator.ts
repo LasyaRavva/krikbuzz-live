@@ -11,6 +11,7 @@ export function createSimulator(random: () => number = Math.random, history: Bal
   function apply(b: Ball) {
     if (b.innings !== innings) { innings = b.innings; striker = 0; other = 1; nextIn = 2; }
     balls.push(b);
+    if (balls.length > 4000) balls.splice(0, balls.length - 3000); // keep memory small on a server that never stops
     if (b.wicket) striker = nextIn++;
     if (b.runs % 2) [striker, other] = [other, striker];
     if (!b.extra && b.ball === 6) [striker, other] = [other, striker];
@@ -27,7 +28,7 @@ export function createSimulator(random: () => number = Math.random, history: Bal
     const runs = wicket || extra ? 0 : [0, 0, 0, 1, 1, 1, 2, 4, 6][Math.floor(random() * 9)]!;
     const over = Math.floor(s.legal / 6);
     const ball: Ball = {
-      type: 'ball', seq: balls.length + 1, innings: inn, over: over + 1, ball: (s.legal % 6) + 1,
+      type: 'ball', seq: (balls.at(-1)?.seq ?? 0) + 1, innings: inn, over: over + 1, ball: (s.legal % 6) + 1,
       batter: BATTERS[bat]!, bowler: BOWLERS[over % 5]!, runs, extra, wicket,
     };
     ball.score = scoreOf([...balls, ball], inn);
