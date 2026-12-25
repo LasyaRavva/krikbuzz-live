@@ -150,7 +150,7 @@ Web: `VITE_API_URL` (the API base URL in production; empty in development).
 
 Sign-ups are **fans**, even if the request body says `"role": "admin"`. Set `ADMIN_EMAIL` on the server, then sign up with exactly that email: that account becomes admin. Sign up with it right after deploying, before anyone else can. The role is saved with the user, so changing `ADMIN_EMAIL` later does not promote existing users.
 
-**Demo admin for reviewers:** `<add the admin email and password you created>`. The only admin power is `POST /api/matches/demo/simulate` (bowls one extra ball), so a public demo account is low risk.
+**Demo admin for reviewers:** `<add the admin mail admin@krikbuzz.app and Admin@123 you created>`. The only admin power is `POST /api/matches/demo/simulate` (bowls one extra ball), so a public demo account is low risk.
 
 ## Tests and verification
 
