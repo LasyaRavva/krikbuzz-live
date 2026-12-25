@@ -13,7 +13,7 @@ test('signup makes a fan, login works, admin route is protected', async () => {
       return '1';
     },
   };
-  const { router, requireAuth, requireAdmin } = createAuth(store, 'test-secret');
+  const { router, requireAuth, requireAdmin } = createAuth(store, 'test-secret', 'Boss@Example.com');
   const app = express();
   app.use(express.json());
   app.use('/api/auth', router);
@@ -36,5 +36,10 @@ test('signup makes a fan, login works, admin route is protected', async () => {
   assert.equal((await post('/api/auth/login', { ...creds, password: 'nope123' })).status, 401);
   assert.equal((await post('/admin', {})).status, 401);
   assert.equal((await post('/admin', {}, token)).status, 403);
+  // The email in ADMIN_EMAIL becomes admin (any letter case) and can use the admin route.
+  const boss = await post('/api/auth/signup', { email: 'boss@example.com', password: 'secret123', name: 'Boss' });
+  const bossData = (await boss.json()) as { token: string; user: { role: string } };
+  assert.equal(bossData.user.role, 'admin');
+  assert.equal((await post('/admin', {}, bossData.token)).status, 200);
   server.close();
 });

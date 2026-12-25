@@ -22,7 +22,7 @@ app.use((req, res, next) => { // Bearer-token API, so any website may call it
 
 const secret = process.env.JWT_SECRET;
 if (!secret) throw new Error('JWT_SECRET is missing');
-const { router, requireAuth, requireAdmin } = createAuth(userStore, secret);
+const { router, requireAuth, requireAdmin } = createAuth(userStore, secret, process.env.ADMIN_EMAIL);
 app.use('/api/auth', router);
 const predictions = createPredictions(() => sim.balls, predictionStore, requireAuth);
 app.use('/api/matches', predictions.router);

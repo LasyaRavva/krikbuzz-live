@@ -9,7 +9,7 @@ export interface UserStore {
   insert(user: User): Promise<string>; // throws { code: 11000 } if email exists
 }
 
-export function createAuth(store: UserStore, secret: string) {
+export function createAuth(store: UserStore, secret: string, adminEmail?: string) {
   const router = Router();
   const session = (u: { id: string; email: string; name: string; role: Role }) => ({
     token: jwt.sign({ sub: u.id, name: u.name, role: u.role }, secret, { expiresIn: '7d' }),
@@ -22,9 +22,10 @@ export function createAuth(store: UserStore, secret: string) {
       || typeof password !== 'string' || password.length < 6) {
       return void res.status(400).json({ error: 'Valid email, name and 6+ character password required' });
     }
-    // Role is fixed here. A "role" sent by the client is ignored.
+    // Role is decided here, never by the client. Only the email set in ADMIN_EMAIL becomes admin.
+    const clean = email.trim().toLowerCase();
     const user: User = {
-      email: email.trim().toLowerCase(), name: name.trim(), role: 'fan',
+      email: clean, name: name.trim(), role: adminEmail && clean === adminEmail.trim().toLowerCase() ? 'admin' : 'fan',
       passwordHash: await bcrypt.hash(password, 10),
     };
     try {

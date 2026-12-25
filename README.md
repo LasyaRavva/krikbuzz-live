@@ -55,7 +55,7 @@ All JSON. Protected routes need `Authorization: Bearer <token>`.
 | Method and path | Auth | Notes |
 |---|---|---|
 | `GET /api/health` | none | `{ "status": "ok" }` |
-| `POST /api/auth/signup` `{email,password,name}` | none | Returns `{ token, user }`. Always creates a **fan**. 409 if the email exists. |
+| `POST /api/auth/signup` `{email,password,name}` | none | Returns `{ token, user }`. Creates a **fan**, or an **admin** only if the email equals the server's `ADMIN_EMAIL`. A `role` in the request is ignored. 409 if the email exists. |
 | `POST /api/auth/login` `{email,password}` | none | Returns `{ token, user }`. 401 on wrong credentials. |
 | `GET /api/matches` | none | `{ matches: [{ id: "demo", status, innings, score }] }` |
 | `GET /api/matches/:id/balls?since=<seq>` | none | `{ balls: [...] }` every ball after `seq`. `?last=40` returns the newest 40. Each ball includes `commentary` when known. |
@@ -136,6 +136,7 @@ npm run dev               # http://localhost:5173 (proxies /api and /ws to :4000
 |---|---|---|
 | `MONGODB_URI` | yes | Include the database name, e.g. `.../krikbuzz?retryWrites=true&w=majority` |
 | `JWT_SECRET` | yes | Long random string |
+| `ADMIN_EMAIL` | no | The email that becomes **admin** when it signs up |
 | `GROQ_API_KEY` | no | Without it: word-list moderation, template commentary, rule-based Ask |
 | `GROQ_COMMENTARY_MODEL` | no | default `openai/gpt-oss-20b` |
 | `GROQ_ASK_MODEL`, `GROQ_MODERATION_MODEL` | no | default `openai/gpt-oss-120b` |
@@ -147,7 +148,9 @@ Web: `VITE_API_URL` (the API base URL in production; empty in development).
 
 ### Creating an admin
 
-Sign-ups are always **fans**, even if the request body says `"role": "admin"`. To make an admin, edit that user's `role` to `admin` in the `users` collection, then log in again.
+Sign-ups are **fans**, even if the request body says `"role": "admin"`. Set `ADMIN_EMAIL` on the server, then sign up with exactly that email: that account becomes admin. Sign up with it right after deploying, before anyone else can. The role is saved with the user, so changing `ADMIN_EMAIL` later does not promote existing users.
+
+**Demo admin for reviewers:** `<add the admin email and password you created>`. The only admin power is `POST /api/matches/demo/simulate` (bowls one extra ball), so a public demo account is low risk.
 
 ## Tests and verification
 
