@@ -20,6 +20,11 @@ app.use((req, res, next) => { // Bearer-token API, so any website may call it
   next();
 });
 
+// Someone is "watching" if a socket is open, or they fetched match data in the last minute.
+// (UptimeRobot only calls /api/health, so it does not count.)
+let lastSeen = 0;
+app.use('/api/matches', (req, _res, next) => { if (req.method === 'GET') lastSeen = Date.now(); next(); });
+
 const secret = process.env.JWT_SECRET;
 if (!secret) throw new Error('JWT_SECRET is missing');
 const { router, requireAuth, requireAdmin } = createAuth(userStore, secret, process.env.ADMIN_EMAIL);
@@ -57,7 +62,7 @@ const matchAI = createMatchAI({
   askLLM: createLLM({ apiKey: process.env.GROQ_API_KEY, model: process.env.GROQ_ASK_MODEL || 'openai/gpt-oss-120b' }),
   commentaryPerMin: Number(process.env.COMMENTARY_AI_PER_MIN) || 6,
   commentaryPerDay: Number(process.env.COMMENTARY_AI_PER_DAY) || 60,
-  hasViewers: () => fans.size > 0,
+  hasViewers: () => fans.size > 0 || Date.now() - lastSeen < 60_000,
   store: commentaryStore,
   broadcast: (msg) => { const m = JSON.stringify(msg); for (const f of fans) if (f.readyState === WebSocket.OPEN) f.send(m); },
   requireAuth,

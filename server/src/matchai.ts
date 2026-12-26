@@ -34,7 +34,7 @@ export function createMatchAI({ getBalls, commentaryLLM, askLLM, store, broadcas
     const s = scoreOf(getBalls(), ball.innings);
     const facts = {
       delivery: `${ball.over - 1}.${ball.ball}`, batter: ball.batter, bowler: ball.bowler,
-      runs: ball.runs, extra: ball.extra, wicket: ball.wicket, score: `${s.runs}/${s.wickets}`, overs: s.overs,
+      over: ball.over, ball: ball.ball, runs: ball.runs, extra: ball.extra, wicket: ball.wicket, score: `${s.runs}/${s.wickets}`, overs: s.overs,
     };
     let text = templateLine(ball), source: Commentary['source'] = 'template';
     const now = Date.now();
@@ -50,7 +50,9 @@ export function createMatchAI({ getBalls, commentaryLLM, askLLM, store, broadcas
       try {
         const line = (await commentaryLLM([{ role: 'system', content: COMMENTARY_PROMPT }, { role: 'user', content: JSON.stringify(facts) }], { temperature: 0.7, maxTokens: 250 })).trim();
         if (line && line.length <= 200 && !line.includes('\n') && grounded(line, facts)) { text = line; source = 'ai'; }
+        else console.warn('Commentary AI fallback:', line ? `rejected line: ${line.slice(0, 120)}` : 'empty reply');
       } catch (err) {
+        console.warn('Commentary AI fallback:', (err as Error).message);
         if ((err as Error).message.includes('429')) pausedUntil = Date.now() + 60_000;
       } finally { inFlight--; }
     }
