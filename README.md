@@ -104,7 +104,7 @@ Only `ball` messages carry a `seq`. Unknown matches are closed with code 1008.
 
 The Groq free tier used here allows **100 requests per model per day** and 10 per minute. One AI call per ball (about 34,000 balls a day) is impossible, so commentary is budgeted:
 
-- AI commentary runs only while at least one fan is connected.
+- - AI commentary runs only while someone is watching (an open WebSocket, or a match data request in the last minute).
 - At most 6 calls per minute and 60 per day. Wickets, boundaries and extras get the budget first.
 - After an HTTP 429 the commentary AI pauses for 60 seconds.
 - Every ball still gets a line. `source: "template"` marks lines not written by the AI.

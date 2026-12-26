@@ -37,6 +37,8 @@ export default function Predict({ m, auth }: { m: MatchState; auth: Auth | null 
   const next = !last ? { innings: 1, over: 1 } : last.over < 20 ? { innings: last.innings, over: last.over + 1 } : { innings: last.innings + 1, over: 1 };
   const [picked, setPicked] = useState('');
   const [msg, setMsg] = useState('');
+  useEffect(() => { setMsg(''); }, [next.innings, next.over]); // an old message must not describe a new over
+  const label = last && next.over === 1 && next.innings !== last.innings ? 'Predict the first over of the next innings' : `Predict over ${next.over}`;
   async function pick(bucket: string) {
     try { await api('/api/matches/demo/predictions', auth!.token, { ...next, bucket }); setPicked(`${next.innings}-${next.over}-${bucket}`); setMsg(`Locked in: ${bucket} runs in over ${next.over}.`); }
     catch (e) { setMsg((e as Error).message); }
@@ -46,7 +48,7 @@ export default function Predict({ m, auth }: { m: MatchState; auth: Auth | null 
       <h1>Predict the next over</h1>
       {auth ? (
         <section className="card" aria-labelledby="pn">
-          <h2 id="pn">Over {next.over}: how many runs?</h2>
+          <h2 id="pn">{label}: how many runs?</h2>
           <p>Pick one. It locks when the over starts, and you get one guess per over.</p>
           <div className="buckets">
             {BUCKETS.map((b) => (

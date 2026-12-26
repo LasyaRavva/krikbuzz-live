@@ -20,7 +20,7 @@ export function useMatch() {
 
   useEffect(() => {
     let ws: WebSocket | undefined, timer: ReturnType<typeof setTimeout> | undefined;
-    let last = 0, tries = 0, stopped = false;
+    let last = 0, tries = 0, stopped = false, lastMsg = Date.now();
 
     const add = (b: Ball) => {
       if (b.seq <= last) return; // already have it
@@ -33,8 +33,9 @@ export function useMatch() {
     // After a drop we reconnect with our last seq, so the server replays every missed ball first.
     const connect = () => {
       ws = new WebSocket(wsUrl(`matchId=demo&since=${last}`));
-      ws.onopen = () => { tries = 0; setStatus('live'); };
+      ws.onopen = () => { tries = 0; lastMsg = Date.now(); setStatus('live'); };
       ws.onmessage = (e) => {
+        lastMsg = Date.now();
         const m = JSON.parse(e.data);
         if (m.type === 'ball') add(m);
         else if (m.type === 'commentary') setNotes((n) => ({ ...n, [m.seq]: m.text }));
@@ -64,8 +65,27 @@ export function useMatch() {
         timer = setTimeout(init, 3000);
       }
     };
+    // A dropped network does not always close a WebSocket quickly. If nothing arrives for 12 s
+    // (a ball comes every ~2.5 s) or the browser says it is back online, start a fresh connection.
+    // It asks for balls after our last seq, so nothing is missed and repeats are ignored.
+    const reconnectNow = () => {
+      if (stopped || !ws) return;
+      ws.onclose = null; ws.onmessage = null;
+      try { ws.close(); } catch { /* already closed */ }
+      clearTimeout(timer);
+      setStatus('reconnecting');
+      connect();
+    };
+    const watchdog = setInterval(() => { if (ws && Date.now() - lastMsg > 12_000) reconnectNow(); }, 4000);
+    const goOffline = () => setStatus('reconnecting');
+    addEventListener('online', reconnectNow);
+    addEventListener('offline', goOffline);
+
     init();
-    return () => { stopped = true; ws?.close(); clearTimeout(timer); };
+    return () => {
+      stopped = true; ws?.close(); clearTimeout(timer); clearInterval(watchdog);
+      removeEventListener('online', reconnectNow); removeEventListener('offline', goOffline);
+    };
   }, []);
 
   return { balls, score, notes, chat, status, error };
