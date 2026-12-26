@@ -26,6 +26,7 @@ How I used AI on Krikbuzz Live, how I checked it, and what went wrong.
 | 8 | React app: live scoreboard, feed, predictions, chat, Ask, reconnect | Used the app in the browser, stopped the server to watch "Reconnecting…", started it again and checked no gaps | First UI was one long page and used a purple and blue look I did not want. Rebuilt it with separate pages (`#/live`, `#/predict`...), cricket colours (outfield green, white, ball red, pitch gold), and one row per over to reduce scrolling |
 | 9 | `npm run verify`: an independent recalculation of the live match | Ran it against my server and read each PASS and FAIL line | A stricter version (no tolerance for 7-ball overs) was added after a screenshot showed `12.4` twice. The simulator test (6000 balls, 0 duplicates) and `verify` both passed afterwards, so I treated it as old data from earlier runs. I then made ball saving insert-only so two servers can never overwrite each other |
 | 10 | Deployment plan and production changes (trim memory, prune old balls, separate database) | Read the Render free tier docs. Ran `npm test` (14 pass) and `npm run verify` locally before deploying | See "What went wrong" |
+| 11 | Reconnect watchdog (reconnect after 12 s of silence or when the browser is back online) | Turned WiFi off and on with the page open and compared scores before and after (69 + 2 + 5 = 76) | A WebSocket does not always close when WiFi drops, so the UI could say "Live" while dead. Added the watchdog |
 
 ## What went wrong, and how I fixed it
 
