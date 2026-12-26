@@ -53,10 +53,14 @@ How I used AI on Krikbuzz Live, how I checked it, and what went wrong.
 - Third-party limits and model names (Groq, Render): checked against the real dashboard and docs, not memory.
 - Code that "looks right" but is untested against real services: I ran the server, MongoDB and Groq myself before moving on.
 
-## In my own words (fill in)
+## In my own words
 
-- The bug that taught me the most:
-- One thing I changed my mind about:
-- How reconnect replay works (short):
-- How I stop the AI from inventing stats (short):
-- What breaks first at 100,000 fans (short):
+- **The bug that taught me the most:** I did not know cricket, so I got the over counting wrong. I thought a wide ball counts as a ball in the over. It does not: a wide or no-ball gives the batting team 1 run, but the ball is bowled again. So an over with 2 wides and 1 no-ball has 9 balls, not 6. I fixed it in `score.ts` (only legal balls count) and wrote `npm run verify`, which recalculates the score with its own separate code, so I do not have to trust my own cricket knowledge.
+
+- **One thing I changed my mind about:** I first planned one AI commentary line for every ball. Then I saw my Groq limit: only 100 requests per model per day, and the match has a ball every 2.5 seconds. Instead, AI commentary runs only while a fan is watching, with a per-minute and per-day budget, and a template line fills the rest. Each line is marked `ai` or `template`, so I am not hiding it.
+
+- **How reconnect replay works:** Every ball has a number called `seq` that only goes up. The browser remembers the last `seq` it received. If the connection drops, it reconnects with `?since=<that seq>`. The server first sends every ball after that number, in order, and in the same step adds the client to the live list, so no ball can slip in between. The browser ignores any `seq` it already has, so repeats do no harm.
+
+- **How I stop the AI from inventing stats:** The numbers (top scorer, runs, wickets) are calculated by my code, not by the AI. The AI only turns them into a sentence. If the AI writes a number that is not in the facts I gave it, I throw its answer away. If the data cannot answer a question, such as "who will win the World Cup?", it must say so. If the AI is down, common questions are answered by plain code.
+
+- **What breaks first at 100,000 fans:** The single Node.js server that sends every ball to every connected fan. That is 100,000 sends every 2.5 seconds, and it would run out of CPU and connections before the database has trouble. The second problem is everyone reconnecting at once after a restart. The fix is several servers with Redis pub/sub, one of them creating the balls, and clients reconnecting with a random delay. I did not build this.
