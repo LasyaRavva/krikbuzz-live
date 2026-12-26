@@ -4,12 +4,10 @@ How I used AI on Krikbuzz Live, how I checked it, and what went wrong.
 
 **Tools:** Claude (chat) for design, code drafts, debugging and explanations. Groq `gpt-oss` models inside the product (commentary, Ask the match, chat moderation).
 
-> Edit the "In my own words" lines so they say what you actually did and understood. The walkthrough will ask about them.
-
 ## Summary
 
 - I did not know cricket when I started. I used AI to explain it, then **proved the scoring correct with tests and a separate checker** instead of trusting the code.
-- AI drafted most code. I ran every step on my machine, read the files, committed in small steps, and tested each feature by hand (PowerShell requests and the UI).
+- AI wrote most of the first drafts of the code. I directed the work, set up and ran the infrastructure (Atlas, Groq, Render, uptime monitoring), tested every feature (PowerShell requests and the live UI), brought the problems back with logs, and reviewed the changes.
 - I made the product decisions: TypeScript, MongoDB, Groq, the cricket colour theme, separate pages, and the AI quota strategy after I saw the real limits.
 
 ## Where AI helped, how I checked it, what broke

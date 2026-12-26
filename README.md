@@ -10,6 +10,19 @@ A real-time cricket match centre. Every ball of an always-live demo match reache
 
 ---
 
+## Built with AI, and how I checked it
+
+I built this solo with **Claude** as my main AI tool: for design discussions, drafting code, debugging, and explaining cricket, which I did not know when I started. At runtime the product also uses **Groq** models (commentary, Ask the match, chat moderation).
+
+**My role:** I set the direction and made the product decisions: TypeScript and MongoDB, the cricket colour theme, separate pages instead of one long page, and how to handle the free AI quota. I set up and ran the infrastructure (Atlas, Groq, Render, uptime monitoring), tested every feature in the live app, and brought the problems back (the 429 quota errors, a model that no longer existed, a suspicious duplicate in the feed, a heading hidden under the header). The AI wrote most of the first drafts of the code.
+
+How I did not just trust the AI's code:
+- Scoring is covered by unit tests and by `npm run verify`, which recalculates the score from the raw balls with separate code.
+- Realtime and reconnect are covered by `npm run loadtest` (50 clients, 10 reconnecting) against the live server.
+- AI output is checked by code before users see it (see "Keeping the AI honest").
+
+The full story of where AI helped, what it got wrong and how I fixed it is in [`AI_LOG.md`](./AI_LOG.md).
+
 ## What is built
 
 | Requirement | Status | Where |
@@ -150,7 +163,7 @@ Web: `VITE_API_URL` (the API base URL in production; empty in development).
 
 Sign-ups are **fans**, even if the request body says `"role": "admin"`. Set `ADMIN_EMAIL` on the server, then sign up with exactly that email: that account becomes admin. Sign up with it right after deploying, before anyone else can. The role is saved with the user, so changing `ADMIN_EMAIL` later does not promote existing users.
 
-**Demo admin for reviewers:** `<add the admin mail admin@krikbuzz.app and Admin@123 you created>`. The only admin power is `POST /api/matches/demo/simulate` (bowls one extra ball), so a public demo account is low risk.
+**Demo admin for reviewers:** `<add the admin email: admin@krikbuzz.app and password: Admin@123 you created>`. The only admin power is `POST /api/matches/demo/simulate` (bowls one extra ball), so a public demo account is low risk.
 
 ## Tests and verification
 
